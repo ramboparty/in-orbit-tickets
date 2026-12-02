@@ -61,6 +61,7 @@
       <div class="count"><span id="nIn">0</span> <small>in of <span id="nAll">0</span></small></div>
       <div class="note" style="margin:0"><span id="dot" class="dot"></span><span id="sync">Syncing…</span></div>
     </div>
+    <div id="sales" class="note" style="margin:6px 0 0" hidden></div>
     <div class="tabs">
       <button id="tabScan" class="on">Scan</button>
       <button id="tabList">Guest list</button>
@@ -138,6 +139,11 @@
     lastSync = Date.now();
     var valid = tickets.filter(function (t) { return t.s === 'VALID'; });
     $('nAll').textContent = valid.length;
+    if (res.sales) {
+      var left = Math.max(0, res.sales.total - res.sales.sold - res.sales.held);
+      $('sales').hidden = false;
+      $('sales').textContent = 'Sold online: ' + res.sales.sold + ' of ' + res.sales.total + (res.sales.held ? ' (+' + res.sales.held + ' paying now)' : '') + ' · ' + left + ' spots left';
+    }
     $('nIn').textContent = valid.filter(function (t) { return t.at; }).length;
     if (!$('listView').hidden) renderList();
   }
