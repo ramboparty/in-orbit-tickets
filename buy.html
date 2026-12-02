@@ -22,6 +22,8 @@ h1{font-family:Audiowide,Arial,sans-serif;font-weight:400;color:var(--red);text-
 .tier{display:flex;justify-content:space-between;color:var(--muted);font-size:15px;padding:6px 10px;border-radius:10px}
 .tier.cur{color:var(--text);background:rgba(127,224,138,.12);border:1px solid var(--green)}
 .tier.cur::after{content:""}
+.tier.extra{color:var(--yellow)}
+.total span{padding-right:12px}
 label{display:block;font-size:14px;color:var(--muted);margin:12px 0 4px}
 input,select{width:100%;font-size:17px;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0f0f16;color:var(--text)}
 input:focus,select:focus{outline:2px solid var(--green);border-color:transparent}
@@ -67,6 +69,8 @@ window.IN_ORBIT_API = "https://script.google.com/macros/s/AKfycbwB0CDOeuYWA9CupV
     <div id="closed" class="big" hidden></div>
     <form id="form" hidden>
       <div id="few" class="banner" hidden></div>
+      <label for="opt">Ticket</label>
+      <select id="opt"></select>
       <label for="qty">How many tickets?</label>
       <select id="qty"></select>
       <label for="name">Your name</label>
@@ -108,6 +112,14 @@ window.IN_ORBIT_API = "https://script.google.com/macros/s/AKfycbwB0CDOeuYWA9CupV
       d.appendChild(left); d.appendChild(right);
       $('tiers').appendChild(d);
     });
+    (s.options || []).slice(1).forEach(function (x) {
+      var d = document.createElement('div');
+      d.className = 'tier extra';
+      var left = document.createElement('span'); left.textContent = x.name + ' · always available';
+      var right = document.createElement('b'); right.textContent = money(x.price);
+      d.appendChild(left); d.appendChild(right);
+      $('tiers').appendChild(d);
+    });
     if (!s.open) {
       $('form').hidden = true;
       $('closed').hidden = false;
@@ -116,22 +128,39 @@ window.IN_ORBIT_API = "https://script.google.com/macros/s/AKfycbwB0CDOeuYWA9CupV
     }
     $('closed').hidden = true;
     $('form').hidden = false;
-    var q = $('qty'), keep = Number(q.value) || 1;
-    q.innerHTML = '';
-    for (var i = 1; i <= s.maxQty; i++) {
-      var o = document.createElement('option'); o.value = i; o.textContent = i + (i === 1 ? ' ticket' : ' tickets'); q.appendChild(o);
-    }
-    q.value = Math.min(keep, s.maxQty);
+    var sel = $('opt'), keepOpt = sel.value;
+    sel.innerHTML = '';
+    options().forEach(function (x) {
+      var o = document.createElement('option'); o.value = x.key; o.textContent = x.name + ' · ' + money(x.price); sel.appendChild(o);
+    });
+    if (keepOpt && options().some(function (x) { return x.key === keepOpt; })) sel.value = keepOpt;
+    fillQty();
     $('few').hidden = !s.fewLeft;
     if (s.fewLeft) $('few').textContent = 'Only ' + s.fewLeft + ' ' + s.tier.name + ' tickets left';
     updateTotal();
   }
 
+  function options() {
+    return state.options || [{ key: 'CURRENT', name: state.tier.name, price: state.tier.price, maxQty: state.maxQty }];
+  }
+  function chosen() {
+    var k = $('opt').value;
+    return options().filter(function (x) { return x.key === k; })[0] || options()[0];
+  }
+  function fillQty() {
+    var q = $('qty'), keep = Number(q.value) || 1, max = chosen().maxQty;
+    q.innerHTML = '';
+    for (var i = 1; i <= max; i++) {
+      var o = document.createElement('option'); o.value = i; o.textContent = i + (i === 1 ? ' ticket' : ' tickets'); q.appendChild(o);
+    }
+    q.value = Math.min(keep, max);
+    updateTotal();
+  }
   function updateTotal() {
     if (!state || !state.tier) return;
-    var n = Number($('qty').value);
-    $('tierLine').textContent = n + ' × ' + state.tier.name + ' (' + money(state.tier.price) + ')';
-    $('total').textContent = money(n * state.tier.price);
+    var n = Number($('qty').value), c = chosen();
+    $('tierLine').textContent = n + ' × ' + c.name + ' (' + money(c.price) + ')';
+    $('total').textContent = money(n * c.price);
   }
 
   function load() {
@@ -141,6 +170,7 @@ window.IN_ORBIT_API = "https://script.google.com/macros/s/AKfycbwB0CDOeuYWA9CupV
   }
 
   $('qty').addEventListener('change', updateTotal);
+  $('opt').addEventListener('change', fillQty);
   $('form').addEventListener('submit', function (ev) {
     ev.preventDefault();
     showErr('');
@@ -150,7 +180,7 @@ window.IN_ORBIT_API = "https://script.google.com/macros/s/AKfycbwB0CDOeuYWA9CupV
     fetch(API, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'buy', name: $('name').value.trim(), email: email, qty: Number($('qty').value) })
+      body: JSON.stringify({ action: 'buy', name: $('name').value.trim(), email: email, qty: Number($('qty').value), option: chosen().key })
     }).then(function (r) { return r.json(); }).then(function (res) {
       if (res.url) {
         $('go').style.display = 'none';
